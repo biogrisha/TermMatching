@@ -18,12 +18,12 @@
     <ClCompile Include="Congruence.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="Class.cpp">
+    <ClCompile Include="reachabilityGraph.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Class.h">
+    <ClInclude Include="reachabilityGraph.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
