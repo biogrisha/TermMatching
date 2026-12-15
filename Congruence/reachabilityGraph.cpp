@@ -6,23 +6,41 @@
 
 void reachabilityGraph::addEdge(Node* from, Node* to)
 {
-	from->edges.push_back(to);
-	if (!to->edges.empty())
+	if (from == to ||
+		std::find(from->outgoing.begin(), from->outgoing.end(), to) != from->outgoing.end())
 	{
-		collapse();
+		return;
 	}
+
+	from->outgoing.push_back(to);
+	to->incoming.push_back(from);
+	if (to->outgoing.empty())
+	{
+		return;
+	}
+
+	int time = 0;
+	std::stack<Node*> stack;
+	markSCC(from, time, stack);
+	if (from->scc.size() > 1)
+	{
+		collapse(from);
+	}
+	clear(from);
 }
 
 Node* reachabilityGraph::addNode()
 {
-	storage.push_back(std::make_unique<Node>());
-	return storage.back().get();
+	auto newTerm = std::make_unique<Node>();
+	auto* termPtr = newTerm.get();
+	storage.insert(std::move(newTerm));
+	return termPtr;
 }
 
 void reachabilityGraph::normalize()
 {
-	markSCC();
-	collapse();
+	//markSCC();
+	//collapse();
 }
 
 void reachabilityGraph::markSCC(Node* node, int& time, std::stack<Node*>& stack)
@@ -30,7 +48,7 @@ void reachabilityGraph::markSCC(Node* node, int& time, std::stack<Node*>& stack)
 	node->time = node->lowest = time++;
 	node->inStack = true;
 	stack.push(node);
-	for (auto* edge : node->edges)
+	for (auto* edge : node->outgoing)
 	{
 		if (edge->time != -1)
 		{
@@ -65,70 +83,94 @@ void reachabilityGraph::markSCC(Node* node, int& time, std::stack<Node*>& stack)
 	}
 }
 
-void reachabilityGraph::markSCC()
+void reachabilityGraph::collapse(Node* sccRoot)
 {
-	int time = 0;
-	std::stack<Node*> stack;
-	for (auto& node : storage)
+	if (sccRoot->scc.empty())
 	{
-		if (node->time == -1)
+		return;
+	}
+
+	const std::unordered_set<Node*> members(sccRoot->scc.begin(), sccRoot->scc.end());
+	std::vector<Node*> incoming;
+	std::vector<Node*> outgoing;
+	std::unordered_set<Node*> seenSources;
+	std::unordered_set<Node*> seenTargets;
+
+	for (auto* member : sccRoot->scc)
+	{
+		for (auto* source : member->incoming)
 		{
-			markSCC(node.get(), time, stack);
+			if (!members.contains(source) && seenSources.insert(source).second)
+			{
+				incoming.push_back(source);
+			}
+		}
+		for (auto* target : member->outgoing)
+		{
+			if (!members.contains(target) && seenTargets.insert(target).second)
+			{
+				outgoing.push_back(target);
+			}
 		}
 	}
+
+	for (auto* member : sccRoot->scc)
+	{
+		if (member != sccRoot)
+		{
+			sccRoot->terms.merge(member->terms);
+		}
+	}
+	for (auto* term : sccRoot->terms)
+	{
+		term->eClass = sccRoot;
+	}
+
+	// Replace every edge between an outside node and the SCC with one edge to or from the root.
+	const auto isMember = [&members](Node* node) { return members.contains(node); };
+	for (auto* source : incoming)
+	{
+		std::erase_if(source->outgoing, isMember);
+		source->outgoing.push_back(sccRoot);
+	}
+	for (auto* target : outgoing)
+	{
+		std::erase_if(target->incoming, isMember);
+		target->incoming.push_back(sccRoot);
+	}
+	sccRoot->incoming = std::move(incoming);
+	sccRoot->outgoing = std::move(outgoing);
+
+	for (auto* member : sccRoot->scc)
+	{
+		if (member != sccRoot)
+		{
+			storage.erase(storage.find(member));
+		}
+	}
+	sccRoot->scc.clear();
 }
 
-void reachabilityGraph::collapse()
+void reachabilityGraph::clear(Node* from)
 {
-	std::unordered_map<int, Node*> roots;
-	for (const auto& node : storage)
+	std::unordered_set<Node*> visited{ from };
+	std::stack<Node*> pending;
+	pending.push(from);
+	while (!pending.empty())
 	{
-		if (node->time == node->lowest)
-		{
-			roots.emplace(node->time, node.get());
-		}
-	}
-
-	for (const auto& root : storage)
-	{
-		if (root->scc.empty())
-		{
-			continue;
-		}
-
-		std::vector<Node*> edges;
-		std::unordered_set<Node*> seenTargets;
-		for (auto* member : root->scc)
-		{
-			if (member != root.get())
-			{
-				root->terms.merge(member->terms);
-			}
-			for (const auto* edge : member->edges)
-			{
-				auto* target = roots.at(edge->lowest);
-				if (target != root.get() && seenTargets.insert(target).second)
-				{
-					edges.push_back(target);
-				}
-			}
-		}
-		root->edges = std::move(edges);
-		root->scc.clear();
-	}
-
-	std::erase_if(storage, [](const auto& node)
-		{
-			return node->time != node->lowest;
-		});
-
-	for (const auto& node : storage)
-	{
-		for (auto* term : node->terms)
-		{
-			term->eClass = node.get();
-		}
+		auto* node = pending.top();
+		pending.pop();
 		node->time = -1;
 		node->lowest = -1;
+		node->inStack = false;
+		node->scc.clear();
+
+		for (auto* target : node->outgoing)
+		{
+			if (visited.insert(target).second)
+			{
+				pending.push(target);
+			}
+		}
 	}
 }

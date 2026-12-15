@@ -9,10 +9,10 @@ int main()
 	auto* d = graph.addNode();
 	graph.addNode();
 
-	a->edges = { b };
-	b->edges = { c };
-	c->edges = { d };
-	d->edges = { b };
+	a->outgoing = { b };
+	b->outgoing = { c };
+	c->outgoing = { d };
+	d->outgoing = { b };
 
 	graph.normalize();
 }

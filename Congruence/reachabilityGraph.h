@@ -7,6 +7,42 @@
 #include <vector>
 
 struct Node;
+struct NodeHash
+{
+	using is_transparent = void;
+
+	size_t operator()(const Node* ptr) const noexcept
+	{
+		return std::hash<const Node*>{}(ptr);
+	}
+
+	size_t operator()(const std::unique_ptr<Node>& ptr) const noexcept
+	{
+		return (*this)(ptr.get());
+	}
+};
+
+struct NodeEqual
+{
+	using is_transparent = void;
+
+	bool operator()(const auto& a, const auto& b) const noexcept
+	{
+		return get(a) == get(b);
+	}
+
+private:
+	static const Node* get(const Node* ptr)
+	{
+		return ptr;
+	}
+
+	static const Node* get(const std::unique_ptr<Node>& ptr)
+	{
+		return ptr.get();
+	}
+};
+
 
 struct Term
 {
@@ -18,7 +54,8 @@ struct Term
 struct Node
 {
 	std::unordered_set<Term*> terms;
-	std::vector<Node*> edges;
+	std::vector<Node*> outgoing;
+	std::vector<Node*> incoming;
 	int time = -1;
 	int lowest = -1;
 	bool inStack = false;
@@ -34,8 +71,11 @@ public:
 
 private:
 	static void markSCC(Node* node, int& time, std::stack<Node*>& stack);
-	void markSCC();
-	void collapse();
-
-	std::vector<std::unique_ptr<Node>> storage;
+	void collapse(Node* sccRoot);
+	void clear(Node* from);
+	std::unordered_set<
+		std::unique_ptr<Node>,
+		NodeHash,
+		NodeEqual
+	> storage;
 };
