@@ -37,12 +37,6 @@ Node* reachabilityGraph::addNode()
 	return termPtr;
 }
 
-void reachabilityGraph::normalize()
-{
-	//markSCC();
-	//collapse();
-}
-
 void reachabilityGraph::markSCC(Node* node, int& time, std::stack<Node*>& stack)
 {
 	node->time = node->lowest = time++;

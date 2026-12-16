@@ -49,6 +49,8 @@ struct Term
 	std::string label;
 	std::vector<Term*> children;
 	Node* eClass = nullptr;
+	bool isVar = false;
+	bool isPat = false;
 };
 
 struct Node
@@ -67,7 +69,6 @@ class reachabilityGraph
 public:
 	void addEdge(Node* from, Node* to);
 	Node* addNode();
-	void normalize();
 
 private:
 	static void markSCC(Node* node, int& time, std::stack<Node*>& stack);
@@ -79,3 +80,50 @@ private:
 		NodeEqual
 	> storage;
 };
+
+
+inline bool rewritesTo(Term* groundA, Term* groundB)
+{
+	if (!groundA || !groundB || !groundA->eClass || !groundB->eClass)
+	{
+		return false;
+	}
+
+	const auto* target = groundB->eClass;
+	std::unordered_set<const Node*> visited{ groundA->eClass };
+	std::stack<const Node*> pending;
+	pending.push(groundA->eClass);
+	while (!pending.empty())
+	{
+		const auto* node = pending.top();
+		pending.pop();
+		if (node == target)
+		{
+			return true;
+		}
+
+		for (const auto* next : node->outgoing)
+		{
+			if (visited.insert(next).second)
+			{
+				pending.push(next);
+			}
+		}
+	}
+	return false;
+}
+
+
+bool reach(Term* subj, Term* pat)
+{
+	if (!pat->isPat)
+	{
+		return rewritesTo(subj, pat);
+	}
+
+	if (pat->isVar)
+	{
+
+	}
+}
+
